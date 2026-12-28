@@ -1,0 +1,108 @@
+// Receptor ADS-B: rtl_tcp -> adsb -> http://127.0.0.1:8080/data/aircraft.json (lo que lee radar.sb)
+// Licencia MIT (ver LICENSE).
+//
+//   1) rtl_tcp -a 127.0.0.1 -p 1234
+//   2) spk receptor.sb
+//   3) spk radar.sb            (en otra terminal)
+//
+// Con una grabación (rtl_sdr -f 1090000000 -s 2000000 vuelo.bin):  spk receptor.sb vuelo.bin
+import net
+import time
+import os
+import fs
+import "adsb"
+
+let BLOQUE = 131072          // muestras por bloque (65 ms)
+let COLA = 240               // un mensaje entero, para no partirlo entre bloques
+
+fn orden(int c, int cmd, int p) {
+    net.send_bytes(c, [cmd, (p / 16777216) % 256, (p / 65536) % 256, (p / 256) % 256, p % 256])
+}
+
+fn leer(int c, int n, ref [int] raw) {
+    var hay = 0
+    while hay < n {
+        let trozo = net.recv_bytes(c, n - hay)
+        if len(trozo) == 0 {
+            print("rtl_tcp ha cerrado la conexión")
+            os.exit(1)
+        }
+        for b in trozo {
+            raw[hay] = b
+            hay++
+        }
+    }
+}
+
+fn sirve(int servidor) {
+    if !net.ready(servidor, 0) { return }
+    try {
+        let c = net.accept(servidor)
+        net.conn_timeout(c, 200)
+        try {
+            var linea = net.recv_line(c)
+            while trim(linea) != "" { linea = net.recv_line(c) }
+            let cuerpo = adsb.json_aviones(time.millis())
+            net.send(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: #{len(cuerpo)}\r\nConnection: close\r\n\r\n" + cuerpo)
+        } catch e { }
+        net.close(c)
+    } catch e { }
+}
+
+fn main() {
+    let tmag = adsb.tabla_magnitud()
+    var [int] m = []
+    for k in 0..BLOQUE + COLA { push(m, 0) }
+
+    if len(os.args()) > 0 {                              // grabación
+        let ruta = os.args()[0]
+        var pos = 0
+        var total = 0
+        while true {
+            var trozo = fs.read_bytes(ruta, pos, BLOQUE * 2)
+            if len(trozo) == 0 { break }
+            pos += len(trozo)
+            let n = len(trozo) / 2
+            adsb.magnitud(trozo, n, tmag, m, COLA)
+            total += adsb.busca(m, n, 1000 + pos / 4000)     // tiempo según la posición
+            for k in 0..COLA { m[k] = m[n + k] }
+        }
+        print(total, "mensajes correctos")
+        print(adsb.json_aviones(1000 + pos / 4000))
+        return
+    }
+
+    let c = net.connect("127.0.0.1", 1234)
+    var [int] cab = []
+    while len(cab) < 12 {
+        let t = net.recv_bytes(c, 12 - len(cab))
+        if len(t) == 0 {
+            print("rtl_tcp no responde")
+            return
+        }
+        for b in t { push(cab, b) }
+    }
+    orden(c, 2, 2000000)         // 2 millones de muestras por segundo
+    orden(c, 1, 1090000000)      // 1090 MHz
+    orden(c, 3, 1)               // ganancia manual...
+    orden(c, 4, 496)             // ...49,6 dB
+
+    let servidor = net.listen(8080)
+    print("escuchando aviones; datos en http://127.0.0.1:8080/data/aircraft.json")
+
+    var [int] raw = []
+    for k in 0..BLOQUE * 2 { push(raw, 127) }
+    var mensajes = 0
+    var aviso = time.millis()
+    loop {
+        leer(c, BLOQUE * 2, raw)
+        adsb.magnitud(raw, BLOQUE, tmag, m, COLA)
+        mensajes += adsb.busca(m, BLOQUE, time.millis())
+        for k in 0..COLA { m[k] = m[BLOQUE + k] }
+        sirve(servidor)
+        if time.millis() - aviso >= 5000 {
+            aviso = time.millis()
+            print(mensajes, "mensajes,", len(adsb.aviones), "aviones")
+        }
+    }
+}
