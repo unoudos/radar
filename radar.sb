@@ -1,6 +1,6 @@
 #@htv
 // Radar de aviones sobre OpenStreetMap.  Ejecutar:  spk radar.sb
-// Usa tu SDR si dump1090 (o readsb) está en marcha; si no, datos de airplanes.live (solo uso no comercial).
+// Usa tu SDR si dump1090 (o readsb) está en marcha; si no, datos de adsb.lol o, si falla, de adsb.fi.
 html{
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

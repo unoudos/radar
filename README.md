@@ -8,7 +8,7 @@ Aviones en un mapa de OpenStreetMap, escrito en [spork-basic](https://github.com
 spk radar.sb
 ```
 
-Usa los datos de tu receptor si hay uno en `http://127.0.0.1:8080` (`receptor.sb`, `dump1090` o `readsb`). Si no, los pide a airplanes.live, **solo para uso no comercial**. Necesita internet para el mapa.
+Usa los datos de tu receptor si hay uno en `http://127.0.0.1:8080` (`receptor.sb`, `dump1090` o `readsb`). Si no, los pide a [adsb.lol](https://adsb.lol) (datos con licencia ODbL) y, si falla, a [adsb.fi](https://adsb.fi) (**solo uso personal, no comercial**). Necesita internet para el mapa.
 
 Cambia `LAT` y `LON` en `radar.sb` por la posición de tu antena (vienen puestas las de Málaga).
 

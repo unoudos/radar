@@ -1,4 +1,4 @@
-// aviones: aviones cercanos, desde tu SDR (dump1090 / readsb) o desde airplanes.live (solo uso no comercial).
+// aviones: aviones cercanos, desde tu SDR (dump1090 / readsb) o desde internet (adsb.lol, y si falla adsb.fi).
 // No depende del mapa: sirve también en consola.
 //
 //   import "aviones"
@@ -18,7 +18,7 @@ global var vuelta = 0
 
 fn fuente() -> string { return origen }
 
-// dump1090 clásico da una lista; readsb usa "aircraft" y airplanes.live usa "ac"
+// dump1090 clásico da una lista; readsb usa "aircraft" y adsb.lol usa "ac"
 fn lista(string texto) -> [json] {
     let j = json.parse(texto)
     if json.kind(j) == "array" { return json.items(j) }
@@ -50,8 +50,14 @@ fn leer(float lat, float lon, int millas) -> [Avion] {
         try { texto = net.get(local) } catch e { local = "" }
     }
     if local == "" {
-        origen = "internet (airplanes.live)"
-        texto = net.get("https://api.airplanes.live/v2/point/#{lat}/#{lon}/#{millas}")
+        // adsb.lol: datos con licencia ODbL. adsb.fi: solo uso personal, no comercial
+        try {
+            origen = "internet (adsb.lol)"
+            texto = net.get("https://api.adsb.lol/v2/point/#{lat}/#{lon}/#{millas}")
+        } catch e {
+            origen = "internet (adsb.fi)"
+            texto = net.get("https://opendata.adsb.fi/api/v2/lat/#{lat}/lon/#{lon}/dist/#{millas}")
+        }
     }
     var [Avion] salida = []
     for a in lista(texto) {
