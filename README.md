@@ -2,6 +2,8 @@
 
 Aviones en un mapa de OpenStreetMap, escrito en [spork-basic](https://github.com/unoudos/spork-basic) (`spk`).
 
+![El radar mostrando aviones sobre Andalucía y el estrecho de Gibraltar](captura.png)
+
 ## Solo el mapa
 
 ```
